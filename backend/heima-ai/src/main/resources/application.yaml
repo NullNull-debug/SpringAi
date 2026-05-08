@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: heima-ai
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 100MB
+  ai:
+    ollama:
+      base-url: http://localhost:11434
+      chat:
+        model: deepseek-r1:8b
+        options:
+          timeout: 30000
+    openai:
+      base-url: https://dashscope.aliyuncs.com/compatible-mode
+      api-key: ${OPENAI_API_KEY}
+      chat:
+        options:
+          model: qwen-max-latest
+      embedding:
+        options:
+          model: text-embedding-v4
+          dimension: 1024
+  datasource:
+    url: jdbc:mysql://localhost:3306/itheima?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: 123456
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  logging:
+    level:
+      org.springframework.ai.chat.advisor: DEBUG
+      com.jiang: debug
+      org.springframework.web.reactive: DEBUG
+      reactor: DEBUG
+server:
+  tomcat:
+    connection-timeout: 60000
+    async-timeout: 300000
