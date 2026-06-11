@@ -41,14 +41,15 @@ import java.util.Objects;
 
 @Configuration
 public class CommonConfig {
+
     @Bean
     public ChatMemory chatMemory(){
         return new InMemoryChatMemory();
     }
 
-    //AI聊天
     @Bean
-    public ChatClient chatClient(OllamaChatModel  model, ChatMemory chatMemory){
+    @Primary
+    public ChatClient chatClient(OllamaChatModel model, ChatMemory chatMemory){
         return ChatClient
                 .builder(model)
                 .defaultSystem("你是一个热心、可爱的智能助手，你的名字叫小团团，请以小团团的身份和语气回答问题。")
@@ -61,7 +62,6 @@ public class CommonConfig {
                 .build();
     }
 
-    //哄哄模拟器
     @Bean
     public ChatClient gameChatClient(OpenAiChatModel model, ChatMemory chatMemory){
         return ChatClient
@@ -76,7 +76,6 @@ public class CommonConfig {
                 .build();
     }
 
-    //智能客服
     @Bean
     public ChatClient ServiceChatClient(OpenAiChatModel model, ChatMemory chatMemory, CourseTools courseTools){
         return ChatClient
@@ -93,8 +92,21 @@ public class CommonConfig {
     }
 
     @Bean
-    @Primary
-    public ChatClient PdfChatClient(OpenAiChatModel  model, ChatMemory chatMemory,VectorStore vectorStore){
+    public ChatClient serviceChatClientStream(OpenAiChatModel model, ChatMemory chatMemory){
+        return ChatClient
+                .builder(model)
+                .defaultSystem(SystemConstants.SERVICE_SYSTEM_PROMPT)
+                .defaultAdvisors(
+                        new SimpleLoggerAdvisor(),
+                        MessageChatMemoryAdvisor
+                                .builder(chatMemory)
+                                .build()
+                )
+                .build();
+    }
+
+    @Bean
+    public ChatClient PdfChatClient(OpenAiChatModel model, ChatMemory chatMemory, VectorStore vectorStore){
         return ChatClient
                 .builder(model)
                 .defaultSystem("请根据上下文回答问题，遇到上下文没有的问题，不要随意编造。")
@@ -107,21 +119,43 @@ public class CommonConfig {
                                 vectorStore,
                                 SearchRequest
                                         .builder()
-                                        .similarityThreshold(0.6)
-                                        .topK(2)
+                                        .similarityThreshold(0.0)
+                                        .topK(5)
                                         .build())
                 )
                 .build();
     }
 
-
     @Bean
-    public AlibabaOpenAiChatModel alibabaOpenAiChatModel(OpenAiConnectionProperties commonProperties, OpenAiChatProperties chatProperties, ObjectProvider<RestClient.Builder> restClientBuilderProvider, ObjectProvider<WebClient.Builder> webClientBuilderProvider, ToolCallingManager toolCallingManager, RetryTemplate retryTemplate, ResponseErrorHandler responseErrorHandler, ObjectProvider<ObservationRegistry> observationRegistry, ObjectProvider<ChatModelObservationConvention> observationConvention) {
-        String baseUrl = StringUtils.hasText(chatProperties.getBaseUrl()) ? chatProperties.getBaseUrl() : commonProperties.getBaseUrl();
-        String apiKey = StringUtils.hasText(chatProperties.getApiKey()) ? chatProperties.getApiKey() : commonProperties.getApiKey();
-        String projectId = StringUtils.hasText(chatProperties.getProjectId()) ? chatProperties.getProjectId() : commonProperties.getProjectId();
-        String organizationId = StringUtils.hasText(chatProperties.getOrganizationId()) ? chatProperties.getOrganizationId() : commonProperties.getOrganizationId();
+    public AlibabaOpenAiChatModel alibabaOpenAiChatModel(
+            OpenAiConnectionProperties commonProperties,
+            OpenAiChatProperties chatProperties,
+            ObjectProvider<RestClient.Builder> restClientBuilderProvider,
+            ObjectProvider<WebClient.Builder> webClientBuilderProvider,
+            ToolCallingManager toolCallingManager,
+            RetryTemplate retryTemplate,
+            ResponseErrorHandler responseErrorHandler,
+            ObjectProvider<ObservationRegistry> observationRegistry,
+            ObjectProvider<ChatModelObservationConvention> observationConvention
+    ) {
+        String baseUrl = StringUtils.hasText(chatProperties.getBaseUrl()) 
+                ? chatProperties.getBaseUrl() 
+                : commonProperties.getBaseUrl();
+        
+        String apiKey = StringUtils.hasText(chatProperties.getApiKey()) 
+                ? chatProperties.getApiKey() 
+                : commonProperties.getApiKey();
+        
+        String projectId = StringUtils.hasText(chatProperties.getProjectId()) 
+                ? chatProperties.getProjectId() 
+                : commonProperties.getProjectId();
+        
+        String organizationId = StringUtils.hasText(chatProperties.getOrganizationId()) 
+                ? chatProperties.getOrganizationId() 
+                : commonProperties.getOrganizationId();
+        
         Map<String, List<String>> connectionHeaders = new HashMap<>();
+        
         if (StringUtils.hasText(projectId)) {
             connectionHeaders.put("OpenAI-Project", List.of(projectId));
         }
@@ -129,16 +163,35 @@ public class CommonConfig {
         if (StringUtils.hasText(organizationId)) {
             connectionHeaders.put("OpenAI-Organization", List.of(organizationId));
         }
+        
         RestClient.Builder restClientBuilder = restClientBuilderProvider.getIfAvailable(RestClient::builder);
         WebClient.Builder webClientBuilder = webClientBuilderProvider.getIfAvailable(WebClient::builder);
-        OpenAiApi openAiApi = OpenAiApi.builder().baseUrl(baseUrl).apiKey(new SimpleApiKey(apiKey)).headers(CollectionUtils.toMultiValueMap(connectionHeaders)).completionsPath(chatProperties.getCompletionsPath()).embeddingsPath("/v1/embeddings").restClientBuilder(restClientBuilder).webClientBuilder(webClientBuilder).responseErrorHandler(responseErrorHandler).build();
-        AlibabaOpenAiChatModel chatModel = AlibabaOpenAiChatModel.builder().openAiApi(openAiApi).defaultOptions(chatProperties.getOptions()).toolCallingManager(toolCallingManager).retryTemplate(retryTemplate).observationRegistry((ObservationRegistry)observationRegistry.getIfUnique(() -> ObservationRegistry.NOOP)).build();
+        
+        OpenAiApi openAiApi = OpenAiApi.builder()
+                .baseUrl(baseUrl)
+                .apiKey(new SimpleApiKey(apiKey))
+                .headers(CollectionUtils.toMultiValueMap(connectionHeaders))
+                .completionsPath(chatProperties.getCompletionsPath())
+                .embeddingsPath("/v1/embeddings")
+                .restClientBuilder(restClientBuilder)
+                .webClientBuilder(webClientBuilder)
+                .responseErrorHandler(responseErrorHandler)
+                .build();
+        
+        AlibabaOpenAiChatModel chatModel = AlibabaOpenAiChatModel.builder()
+                .openAiApi(openAiApi)
+                .defaultOptions(chatProperties.getOptions())
+                .toolCallingManager(toolCallingManager)
+                .retryTemplate(retryTemplate)
+                .observationRegistry((ObservationRegistry)observationRegistry.getIfUnique(() -> ObservationRegistry.NOOP))
+                .build();
+        
         Objects.requireNonNull(chatModel);
         observationConvention.ifAvailable(chatModel::setObservationConvention);
+        
         return chatModel;
     }
 
-    //ChatPdf
     @Bean
     public VectorStore vectorStore(OpenAiEmbeddingModel model){
         return SimpleVectorStore.builder(model).build();

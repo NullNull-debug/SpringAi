@@ -17,10 +17,11 @@ spring:
       api-key: ${OPENAI_API_KEY}
       chat:
         options:
-          model: qwen-max-latest
+          model: qwen-plus-latest
+          timeout: 300s
       embedding:
         options:
-          model: text-embedding-v4
+          model: text-embedding-v1
           dimension: 1024
   datasource:
     url: jdbc:mysql://localhost:3306/itheima?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
@@ -35,5 +36,9 @@ spring:
       reactor: DEBUG
 server:
   tomcat:
-    connection-timeout: 60000
+    connection-timeout: 300000
     async-timeout: 300000
+
+pdf:
+  storage:
+    path: pdf-storage
