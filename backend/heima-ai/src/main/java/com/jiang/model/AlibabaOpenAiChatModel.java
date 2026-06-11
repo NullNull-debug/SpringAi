@@ -53,82 +53,34 @@ public class AlibabaOpenAiChatModel extends AbstractToolCallSupport implements C
 
     private static final ToolCallingManager DEFAULT_TOOL_CALLING_MANAGER = ToolCallingManager.builder().build();
 
-    /**
-     * The default options used for the chat completion requests.
-     */
     private final OpenAiChatOptions defaultOptions;
 
-    /**
-     * The retry template used to retry the OpenAI API calls.
-     */
     private final RetryTemplate retryTemplate;
 
-    /**
-     * Low-level access to the OpenAI API.
-     */
     private final OpenAiApi openAiApi;
 
-    /**
-     * Observation registry used for instrumentation.
-     */
     private final ObservationRegistry observationRegistry;
 
     private final ToolCallingManager toolCallingManager;
 
-    /**
-     * Conventions to use for generating observations.
-     */
     private ChatModelObservationConvention observationConvention = DEFAULT_OBSERVATION_CONVENTION;
 
-    /**
-     * Creates an instance of the AlibabaOpenAiChatModel.
-     * @param openAiApi The OpenAiApi instance to be used for interacting with the OpenAI
-     * Chat API.
-     * @throws IllegalArgumentException if openAiApi is null
-     * @deprecated Use AlibabaOpenAiChatModel.Builder.
-     */
     @Deprecated
     public AlibabaOpenAiChatModel(OpenAiApi openAiApi) {
         this(openAiApi, OpenAiChatOptions.builder().model(OpenAiApi.DEFAULT_CHAT_MODEL).temperature(0.7).build());
     }
 
-    /**
-     * Initializes an instance of the AlibabaOpenAiChatModel.
-     * @param openAiApi The OpenAiApi instance to be used for interacting with the OpenAI
-     * Chat API.
-     * @param options The OpenAiChatOptions to configure the chat model.
-     * @deprecated Use AlibabaOpenAiChatModel.Builder.
-     */
     @Deprecated
     public AlibabaOpenAiChatModel(OpenAiApi openAiApi, OpenAiChatOptions options) {
         this(openAiApi, options, null, RetryUtils.DEFAULT_RETRY_TEMPLATE);
     }
 
-    /**
-     * Initializes a new instance of the AlibabaOpenAiChatModel.
-     * @param openAiApi The OpenAiApi instance to be used for interacting with the OpenAI
-     * Chat API.
-     * @param options The OpenAiChatOptions to configure the chat model.
-     * @param functionCallbackResolver The function callback resolver.
-     * @param retryTemplate The retry template.
-     * @deprecated Use AlibabaOpenAiChatModel.Builder.
-     */
     @Deprecated
     public AlibabaOpenAiChatModel(OpenAiApi openAiApi, OpenAiChatOptions options,
                                   @Nullable FunctionCallbackResolver functionCallbackResolver, RetryTemplate retryTemplate) {
         this(openAiApi, options, functionCallbackResolver, List.of(), retryTemplate);
     }
 
-    /**
-     * Initializes a new instance of the AlibabaOpenAiChatModel.
-     * @param openAiApi The OpenAiApi instance to be used for interacting with the OpenAI
-     * Chat API.
-     * @param options The OpenAiChatOptions to configure the chat model.
-     * @param functionCallbackResolver The function callback resolver.
-     * @param toolFunctionCallbacks The tool function callbacks.
-     * @param retryTemplate The retry template.
-     * @deprecated Use AlibabaOpenAiChatModel.Builder.
-     */
     @Deprecated
     public AlibabaOpenAiChatModel(OpenAiApi openAiApi, OpenAiChatOptions options,
                                   @Nullable FunctionCallbackResolver functionCallbackResolver,
@@ -137,18 +89,6 @@ public class AlibabaOpenAiChatModel extends AbstractToolCallSupport implements C
                 ObservationRegistry.NOOP);
     }
 
-    /**
-     * Initializes a new instance of the AlibabaOpenAiChatModel.
-     * @param openAiApi The OpenAiApi instance to be used for interacting with the OpenAI
-     * Chat API.
-     * @param options The OpenAiChatOptions to configure the chat model.
-     * @param functionCallbackResolver The function callback resolver.
-     * @param toolFunctionCallbacks The tool function callbacks.
-     * @param retryTemplate The retry template.
-     * @param observationRegistry The ObservationRegistry used for instrumentation.
-     * @deprecated Use AlibabaOpenAiChatModel.Builder or AlibabaOpenAiChatModel(OpenAiApi,
-     * OpenAiChatOptions, ToolCallingManager, RetryTemplate, ObservationRegistry).
-     */
     @Deprecated
     public AlibabaOpenAiChatModel(OpenAiApi openAiApi, OpenAiChatOptions options,
                                   @Nullable FunctionCallbackResolver functionCallbackResolver,
@@ -166,9 +106,6 @@ public class AlibabaOpenAiChatModel extends AbstractToolCallSupport implements C
 
     public AlibabaOpenAiChatModel(OpenAiApi openAiApi, OpenAiChatOptions defaultOptions, ToolCallingManager toolCallingManager,
                                   RetryTemplate retryTemplate, ObservationRegistry observationRegistry) {
-        // We do not pass the 'defaultOptions' to the AbstractToolSupport,
-        // because it modifies them. We are using ToolCallingManager instead,
-        // so we just pass empty options here.
         super(null, OpenAiChatOptions.builder().build(), List.of());
         Assert.notNull(openAiApi, "openAiApi cannot be null");
         Assert.notNull(defaultOptions, "defaultOptions cannot be null");
@@ -184,8 +121,6 @@ public class AlibabaOpenAiChatModel extends AbstractToolCallSupport implements C
 
     @Override
     public ChatResponse call(Prompt prompt) {
-        // Before moving any further, build the final request Prompt,
-        // merging runtime and default options.
         Prompt requestPrompt = buildRequestPrompt(prompt);
         return this.internalCall(requestPrompt, null);
     }
@@ -222,20 +157,17 @@ public class AlibabaOpenAiChatModel extends AbstractToolCallSupport implements C
                     }
 
                     List<Generation> generations = choices.stream().map(choice -> {
-                        // @formatter:off
                         Map<String, Object> metadata = Map.of(
                                 "id", chatCompletion.id() != null ? chatCompletion.id() : "",
                                 "role", choice.message().role() != null ? choice.message().role().name() : "",
                                 "index", choice.index(),
                                 "finishReason", choice.finishReason() != null ? choice.finishReason().name() : "",
                                 "refusal", StringUtils.hasText(choice.message().refusal()) ? choice.message().refusal() : "");
-                        // @formatter:on
                         return buildGeneration(choice, metadata, request);
                     }).toList();
 
                     RateLimit rateLimit = OpenAiResponseHeaderExtractor.extractAiResponseHeaders(completionEntity);
 
-                    // Current usage
                     OpenAiApi.Usage usage = completionEntity.getBody().usage();
                     Usage currentChatResponseUsage = usage != null ? getDefaultUsage(usage) : new EmptyUsage();
                     Usage accumulatedUsage = UsageUtils.getCumulativeUsage(currentChatResponseUsage, previousChatResponse);
@@ -252,14 +184,12 @@ public class AlibabaOpenAiChatModel extends AbstractToolCallSupport implements C
                 && response.hasToolCalls()) {
             var toolExecutionResult = this.toolCallingManager.executeToolCalls(prompt, response);
             if (toolExecutionResult.returnDirect()) {
-                // Return tool execution result directly to the client.
                 return ChatResponse.builder()
                         .from(response)
                         .generations(ToolExecutionResult.buildGenerations(toolExecutionResult))
                         .build();
             }
             else {
-                // Send the tool execution result back to the model.
                 return this.internalCall(new Prompt(toolExecutionResult.conversationHistory(), prompt.getOptions()),
                         response);
             }
@@ -270,8 +200,6 @@ public class AlibabaOpenAiChatModel extends AbstractToolCallSupport implements C
 
     @Override
     public Flux<ChatResponse> stream(Prompt prompt) {
-        // Before moving any further, build the final request Prompt,
-        // merging runtime and default options.
         Prompt requestPrompt = buildRequestPrompt(prompt);
         return internalStream(requestPrompt, null);
     }
@@ -294,8 +222,6 @@ public class AlibabaOpenAiChatModel extends AbstractToolCallSupport implements C
             Flux<OpenAiApi.ChatCompletionChunk> completionChunks = this.openAiApi.chatCompletionStream(request,
                     getAdditionalHttpHeaders(prompt));
 
-            // For chunked responses, only the first chunk contains the choice role.
-            // The rest of the chunks with same ID share the same role.
             ConcurrentHashMap<String, String> roleMap = new ConcurrentHashMap<>();
 
             final ChatModelObservationContext observationContext = ChatModelObservationContext.builder()
@@ -310,15 +236,13 @@ public class AlibabaOpenAiChatModel extends AbstractToolCallSupport implements C
 
             observation.parentObservation(contextView.getOrDefault(ObservationThreadLocalAccessor.KEY, null)).start();
 
-            // Convert the ChatCompletionChunk into a ChatCompletion to be able to reuse
-            // the function call handling logic.
             Flux<ChatResponse> chatResponse = completionChunks.map(this::chunkToChatCompletion)
                     .switchMap(chatCompletion -> Mono.just(chatCompletion).map(chatCompletion2 -> {
                         try {
                             @SuppressWarnings("null")
                             String id = chatCompletion2.id();
 
-                            List<Generation> generations = chatCompletion2.choices().stream().map(choice -> { // @formatter:off
+                            List<Generation> generations = chatCompletion2.choices().stream().map(choice -> {
                                 if (choice.message().role() != null) {
                                     roleMap.putIfAbsent(id, choice.message().role().name());
                                 }
@@ -331,7 +255,6 @@ public class AlibabaOpenAiChatModel extends AbstractToolCallSupport implements C
 
                                 return buildGeneration(choice, metadata, request);
                             }).toList();
-                            // @formatter:on
                             OpenAiApi.Usage usage = chatCompletion2.usage();
                             Usage currentChatResponseUsage = usage != null ? getDefaultUsage(usage) : new EmptyUsage();
                             Usage accumulatedUsage = UsageUtils.getCumulativeUsage(currentChatResponseUsage,
@@ -342,11 +265,6 @@ public class AlibabaOpenAiChatModel extends AbstractToolCallSupport implements C
                             logger.error("Error processing chat completion", e);
                             return new ChatResponse(List.of());
                         }
-                        // When in stream mode and enabled to include the usage, the OpenAI
-                        // Chat completion response would have the usage set only in its
-                        // final response. Hence, the following overlapping buffer is
-                        // created to store both the current and the subsequent response
-                        // to accumulate the usage from the subsequent response.
                     }))
                     .buffer(2, 1)
                     .map(bufferList -> {
@@ -355,12 +273,8 @@ public class AlibabaOpenAiChatModel extends AbstractToolCallSupport implements C
                             if (bufferList.size() == 2) {
                                 ChatResponse secondResponse = bufferList.get(1);
                                 if (secondResponse != null && secondResponse.getMetadata() != null) {
-                                    // This is the usage from the final Chat response for a
-                                    // given Chat request.
                                     Usage usage = secondResponse.getMetadata().getUsage();
                                     if (!UsageUtils.isEmpty(usage)) {
-                                        // Store the usage from the final response to the
-                                        // penultimate response for accumulation.
                                         return new ChatResponse(firstResponse.getResults(),
                                                 from(firstResponse.getMetadata(), usage));
                                     }
@@ -370,18 +284,15 @@ public class AlibabaOpenAiChatModel extends AbstractToolCallSupport implements C
                         return firstResponse;
                     });
 
-            // @formatter:off
             Flux<ChatResponse> flux = chatResponse.flatMap(response -> {
 
                         if (ToolCallingChatOptions.isInternalToolExecutionEnabled(prompt.getOptions()) && response.hasToolCalls()) {
                             var toolExecutionResult = this.toolCallingManager.executeToolCalls(prompt, response);
                             if (toolExecutionResult.returnDirect()) {
-                                // Return tool execution result directly to the client.
                                 return Flux.just(ChatResponse.builder().from(response)
                                         .generations(ToolExecutionResult.buildGenerations(toolExecutionResult))
                                         .build());
                             } else {
-                                // Send the tool execution result back to the model.
                                 return this.internalStream(new Prompt(toolExecutionResult.conversationHistory(), prompt.getOptions()),
                                         response);
                             }
@@ -393,7 +304,6 @@ public class AlibabaOpenAiChatModel extends AbstractToolCallSupport implements C
                     .doOnError(observation::error)
                     .doFinally(s -> observation.stop())
                     .contextWrite(ctx -> ctx.put(ObservationThreadLocalAccessor.KEY, observation));
-            // @formatter:on
 
             return new MessageAggregator().aggregate(flux, observationContext::setResponse);
 
@@ -474,11 +384,6 @@ public class AlibabaOpenAiChatModel extends AbstractToolCallSupport implements C
         return builder.build();
     }
 
-    /**
-     * Convert the ChatCompletionChunk into a ChatCompletion. The Usage is set to null.
-     * @param chunk the ChatCompletionChunk to convert
-     * @return the ChatCompletion
-     */
     private OpenAiApi.ChatCompletion chunkToChatCompletion(OpenAiApi.ChatCompletionChunk chunk) {
         List<OpenAiApi.ChatCompletion.Choice> choices = chunk.choices()
                 .stream()
@@ -495,7 +400,6 @@ public class AlibabaOpenAiChatModel extends AbstractToolCallSupport implements C
     }
 
     Prompt buildRequestPrompt(Prompt prompt) {
-        // Process runtime options
         OpenAiChatOptions runtimeOptions = null;
         if (prompt.getOptions() != null) {
             if (prompt.getOptions() instanceof ToolCallingChatOptions toolCallingChatOptions) {
@@ -512,12 +416,9 @@ public class AlibabaOpenAiChatModel extends AbstractToolCallSupport implements C
             }
         }
 
-        // Define request options by merging runtime options and default options
         OpenAiChatOptions requestOptions = ModelOptionsUtils.merge(runtimeOptions, this.defaultOptions,
                 OpenAiChatOptions.class);
 
-        // Merge @JsonIgnore-annotated options explicitly since they are ignored by
-        // Jackson, used by ModelOptionsUtils.
         if (runtimeOptions != null) {
             requestOptions.setHttpHeaders(
                     mergeHttpHeaders(runtimeOptions.getHttpHeaders(), this.defaultOptions.getHttpHeaders()));
@@ -551,9 +452,6 @@ public class AlibabaOpenAiChatModel extends AbstractToolCallSupport implements C
         return mergedHttpHeaders;
     }
 
-    /**
-     * Accessible for testing.
-     */
     OpenAiApi.ChatCompletionRequest createRequest(Prompt prompt, boolean stream) {
 
         List<OpenAiApi.ChatCompletionMessage> chatCompletionMessages = prompt.getInstructions().stream().map(message -> {
@@ -612,7 +510,6 @@ public class AlibabaOpenAiChatModel extends AbstractToolCallSupport implements C
         OpenAiChatOptions requestOptions = (OpenAiChatOptions) prompt.getOptions();
         request = ModelOptionsUtils.merge(requestOptions, request, OpenAiApi.ChatCompletionRequest.class);
 
-        // Add the tool definitions to the request's tools parameter.
         List<ToolDefinition> toolDefinitions = this.toolCallingManager.resolveToolDefinitions(requestOptions);
         if (!CollectionUtils.isEmpty(toolDefinitions)) {
             request = ModelOptionsUtils.merge(
@@ -620,7 +517,6 @@ public class AlibabaOpenAiChatModel extends AbstractToolCallSupport implements C
                     OpenAiApi.ChatCompletionRequest.class);
         }
 
-        // Remove `streamOptions` from the request if it is not a streaming request
         if (request.streamOptions() != null && !stream) {
             logger.warn("Removing streamOptions from the request as it is not a streaming request!");
             request = request.streamOptions(null);
@@ -654,12 +550,9 @@ public class AlibabaOpenAiChatModel extends AbstractToolCallSupport implements C
 
     private String fromMediaData(MimeType mimeType, Object mediaContentData) {
         if (mediaContentData instanceof byte[] bytes) {
-            // Assume the bytes are an image. So, convert the bytes to a base64 encoded
-            // following the prefix pattern.
             return String.format("data:%s;base64,%s", mimeType.toString(), Base64.getEncoder().encodeToString(bytes));
         }
         else if (mediaContentData instanceof String text) {
-            // Assume the text is a URLs or a base64 encoded image prefixed by the user.
             return text;
         }
         else {
@@ -686,10 +579,6 @@ public class AlibabaOpenAiChatModel extends AbstractToolCallSupport implements C
         return "AlibabaOpenAiChatModel [defaultOptions=" + this.defaultOptions + "]";
     }
 
-    /**
-     * Use the provided convention for reporting observation data
-     * @param observationConvention The provided convention
-     */
     public void setObservationConvention(ChatModelObservationConvention observationConvention) {
         Assert.notNull(observationConvention, "observationConvention cannot be null");
         this.observationConvention = observationConvention;

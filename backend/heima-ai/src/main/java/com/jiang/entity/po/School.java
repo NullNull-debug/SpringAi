@@ -8,14 +8,6 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.experimental.Accessors;
 
-/**
- * <p>
- * 校区表
- * </p>
- *
- * @author jiang
- * @since 2026-03-26
- */
 @Data
 @EqualsAndHashCode(callSuper = false)
 @Accessors(chain = true)
@@ -24,21 +16,11 @@ public class School implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    /**
-     * 主键
-     */
     @TableId(value = "id", type = IdType.AUTO)
     private Integer id;
 
-    /**
-     * 校区名称
-     */
     private String name;
 
-    /**
-     * 校区所在城市
-     */
     private String city;
-
 
 }
